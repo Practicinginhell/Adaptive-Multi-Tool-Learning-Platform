@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Adaptive Platform — Test Console</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a22;
+    --panel-2: #1d2230;
+    --fg: #d8def0;
+    --muted: #8892a8;
+    --accent: #7aa2ff;
+    --ok: #59c281;
+    --warn: #e4b04a;
+    --err: #ef6a6a;
+    --line: #232a3a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  }
+  header {
+    position: sticky; top: 0;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 18px;
+    display: flex; gap: 12px; align-items: center;
+    z-index: 10;
+  }
+  header h1 { font-size: 14px; margin: 0; font-weight: 600; }
+  header .pill {
+    font-size: 11px; padding: 3px 8px; border-radius: 10px;
+    background: var(--panel-2); color: var(--muted);
+  }
+  header select, header input {
+    background: var(--panel-2); color: var(--fg);
+    border: 1px solid var(--line); border-radius: 6px;
+    padding: 5px 8px; font-size: 13px;
+  }
+  header label { color: var(--muted); font-size: 12px; }
+  main {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 14px;
+    padding: 16px;
+  }
+  section.card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  section.card h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); margin: 0 0 10px; font-weight: 600;
+  }
+  .op { padding: 8px 0; border-top: 1px solid var(--line); }
+  .op:first-of-type { border-top: 0; padding-top: 0; }
+  .op .title { font-weight: 600; margin-bottom: 4px; }
+  .op .meta {
+    color: var(--muted); font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    margin-bottom: 6px;
+  }
+  .op .form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .op input, .op select {
+    background: var(--panel-2); color: var(--fg);
+    border: 1px solid var(--line); border-radius: 5px;
+    padding: 4px 7px; font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    min-width: 90px;
+  }
+  .op input[type="number"] { width: 80px; }
+  .op input.wide { flex: 1; min-width: 200px; }
+  .op button {
+    background: var(--accent); color: #0a0f1c;
+    border: 0; border-radius: 5px;
+    padding: 5px 12px; font-weight: 600; font-size: 12px;
+    cursor: pointer;
+  }
+  .op button:hover { filter: brightness(1.1); }
+  .op button.ghost {
+    background: transparent; color: var(--muted);
+    border: 1px solid var(--line); font-weight: 500;
+  }
+  pre.out {
+    background: #0a0d14; color: var(--fg);
+    border: 1px solid var(--line); border-radius: 5px;
+    padding: 8px 10px; margin: 6px 0 0;
+    font: 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    max-height: 220px; overflow: auto;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  pre.out.ok { border-color: rgba(89, 194, 129, 0.3); }
+  pre.out.err { border-color: rgba(239, 106, 106, 0.4); }
+  pre.out .status { color: var(--muted); }
+  pre.out .status.ok { color: var(--ok); }
+  pre.out .status.err { color: var(--err); }
+  .status-pill {
+    display: inline-block; font-size: 11px;
+    padding: 2px 7px; border-radius: 10px;
+    background: var(--panel-2); color: var(--muted);
+  }
+  .status-pill.ok { color: var(--ok); }
+  .status-pill.err { color: var(--err); }
+  footer {
+    padding: 8px 16px 18px; color: var(--muted);
+    font-size: 11px; text-align: center;
+  }
+  footer code { color: var(--fg); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Adaptive Platform</h1>
+  <span class="pill">test console</span>
+
+  <label>Identity</label>
+  <select id="token">
+    <option value="dev-student-s1">student s1</option>
+    <option value="dev-student-s2">student s2</option>
+    <option value="dev-teacher-t1">teacher t1</option>
+    <option value="dev-admin-a1">admin a1</option>
+  </select>
+
+  <label>X-Correlation-Id</label>
+  <input id="corr" placeholder="(auto-uuid)" style="width:200px">
+  <button class="op-btn" id="rotate-corr" title="generate a fresh uuid"
+          style="background:transparent;border:1px solid var(--line);color:var(--muted);padding:4px 8px;border-radius:5px;cursor:pointer">↻</button>
+
+  <span style="flex:1"></span>
+
+  <span>health: <span id="health" class="status-pill">?</span></span>
+  <span>ready: <span id="ready" class="status-pill">?</span></span>
+</header>
+
+<main>
+
+<!-- ============================ ADMIN / SETUP ============================ -->
+<section class="card">
+  <h2>Admin / Setup</h2>
+
+  <div class="op">
+    <div class="title">Import mock course</div>
+    <div class="meta">POST /lms/mock_import — teacher/admin</div>
+    <div class="form">
+      <input id="imp-course" value="math6-fractions" class="wide">
+      <button onclick="call('POST','/lms/mock_import',{course_id:val('imp-course')},'imp-out')">Send</button>
+    </div>
+    <pre class="out" id="imp-out"></pre>
+  </div>
+</section>
+
+<!-- ============================ STUDENT ================================== -->
+<section class="card">
+  <h2>Student</h2>
+
+  <div class="op">
+    <div class="title">Next adaptive practice item</div>
+    <div class="meta">POST /practice/next_item — student-only</div>
+    <div class="form">
+      <input id="nx-class" value="math6-fractions">
+      <input id="nx-student" value="s1">
+      <button onclick="call('POST','/practice/next_item',{student_id:val('nx-student'),class_id:val('nx-class')},'nx-out')">Send</button>
+      <button class="ghost" onclick="copyNextItemIntoAttempt()">→ fill attempt form</button>
+    </div>
+    <pre class="out" id="nx-out"></pre>
+  </div>
+
+  <div class="op">
+    <div class="title">Submit practice attempt</div>
+    <div class="meta">POST /practice/attempts — student must equal token user</div>
+    <div class="form">
+      <input id="att-student" value="s1">
+      <input id="att-class" value="math6-fractions">
+      <input id="att-skill" class="wide" value="fractions.add_unlike_denominators">
+      <input id="att-item" class="wide" value="pi-fractions-unlike-1">
+      <input id="att-ans" placeholder="answer">
+      <button onclick="submitAttempt()">Send</button>
+    </div>
+    <pre class="out" id="att-out"></pre>
+  </div>
+
+  <div class="op">
+    <div class="title">Tutor explanation</div>
+    <div class="meta">POST /tutor/explain — drives ADK tutor agent (needs ANTHROPIC_API_KEY)</div>
+    <div class="form">
+      <input id="tu-student" value="s1">
+      <input id="tu-skill" class="wide" value="fractions.add_unlike_denominators">
+      <input id="tu-attempt" class="wide" placeholder="e.g. 1/3 + 1/4 = 2/7">
+      <input id="tu-mastery" type="number" step="0.05" value="0.4">
+      <button onclick="tutorExplain()">Send</button>
+    </div>
+    <pre class="out" id="tu-out"></pre>
+  </div>
+</section>
+
+<!-- ============================ TEACHER EVIDENCE ========================= -->
+<section class="card">
+  <h2>Teacher · evidence</h2>
+
+  <div class="op">
+    <div class="title">Class mastery</div>
+    <div class="meta">GET /classes/{id}/mastery</div>
+    <div class="form">
+      <input id="cm-class" value="math6-fractions">
+      <button onclick="call('GET','/classes/'+val('cm-class')+'/mastery',null,'cm-out')">Send</button>
+    </div>
+    <pre class="out" id="cm-out"></pre>
+  </div>
+
+  <div class="op">
+    <div class="title">Struggling students for skill</div>
+    <div class="meta">GET /classes/{id}/skills/{skill}/struggling_students</div>
+    <div class="form">
+      <input id="ss-class" value="math6-fractions">
+      <input id="ss-skill" class="wide" value="fractions.add_unlike_denominators">
+      <input id="ss-thresh" type="number" step="0.05" value="0.7">
+      <button onclick="call('GET','/classes/'+val('ss-class')+'/skills/'+val('ss-skill')+'/struggling_students?mastery_threshold='+val('ss-thresh'),null,'ss-out')">Send</button>
+    </div>
+    <pre class="out" id="ss-out"></pre>
+  </div>
+
+  <div class="op">
+    <div class="title">Misconception aggregation</div>
+    <div class="meta">GET /classes/{id}/skills/{skill}/misconceptions</div>
+    <div class="form">
+      <input id="mc-class" value="math6-fractions">
+      <input id="mc-skill" class="wide" value="fractions.add_unlike_denominators">
+      <input id="mc-limit" type="number" value="10">
+      <button onclick="call('GET','/classes/'+val('mc-class')+'/skills/'+val('mc-skill')+'/misconceptions?limit='+val('mc-limit'),null,'mc-out')">Send</button>
+    </div>
+    <pre class="out" id="mc-out"></pre>
+  </div>
+
+  <div class="op">
+    <div class="title">Student attempts</div>
+    <div class="meta">GET /classes/{id}/students/{sid}/attempts</div>
+    <div class="form">
+      <input id="sa-class" value="math6-fractions">
+      <input id="sa-student" value="s1">
+      <input id="sa-limit" type="number" value="25">
+      <button onclick="call('GET','/classes/'+val('sa-class')+'/students/'+val('sa-student')+'/attempts?limit='+val('sa-limit'),null,'sa-out')">Send</button>
+    </div>
+    <pre class="out" id="sa-out"></pre>
+  </div>
+
+  <div class="op">
+    <div class="title">Intervention drafts</div>
+    <div class="meta">GET /classes/{id}/intervention_drafts</div>
+    <div class="form">
+      <input id="id-class" value="math6-fractions">
+      <button onclick="call('GET','/classes/'+val('id-class')+'/intervention_drafts',null,'id-out')">Send</button>
+    </div>
+    <pre class="out" id="id-out"></pre>
+  </div>
+
+  <div class="op">
+    <div class="title">Feedback drafts</div>
+    <div class="meta">GET /classes/{id}/feedback_drafts?student_id=...</div>
+    <div class="form">
+      <input id="fl-class" value="math6-fractions">
+      <input id="fl-student" placeholder="(optional)">
+      <button onclick="listFeedbackDrafts()">Send</button>
+    </div>
+    <pre class="out" id="fl-out"></pre>
+  </div>
+</section>
+
+<!-- ============================ TEACHER WRITES =========================== -->
+<section class="card">
+  <h2>Teacher · writes</h2>
+
+  <div class="op">
+    <div class="title">Draft intervention plan</div>
+    <div class="meta">POST /educator/draft_intervention — needs ANTHROPIC_API_KEY</div>
+    <div class="form">
+      <input id="di-class" value="math6-fractions">
+      <input id="di-skill" class="wide" value="fractions.add_unlike_denominators">
+      <input id="di-thresh" type="number" step="0.05" value="0.7">
+      <button onclick="draftIntervention(false)">Draft</button>
+      <button onclick="draftIntervention(true)">Publish</button>
+    </div>
+    <pre class="out" id="di-out"></pre>
+  </div>
+
+  <div class="op">
+    <div class="title">Per-student feedback draft</div>
+    <div class="meta">POST /educator/feedback_draft — needs ANTHROPIC_API_KEY</div>
+    <div class="form">
+      <input id="fb-student" value="s1">
+      <input id="fb-class" value="math6-fractions">
+      <input id="fb-skill" class="wide" value="fractions.add_unlike_denominators">
+      <input id="fb-attempt" type="number" placeholder="attempt id">
+      <button onclick="feedbackDraft()">Draft</button>
+    </div>
+    <pre class="out" id="fb-out"></pre>
+  </div>
+
+  <div class="op">
+    <div class="title">Approve feedback draft</div>
+    <div class="meta">POST /educator/feedback_draft/{id}/approve — teacher-only</div>
+    <div class="form">
+      <input id="fa-id" type="number" placeholder="draft id">
+      <button onclick="call('POST','/educator/feedback_draft/'+val('fa-id')+'/approve',null,'fa-out')">Approve</button>
+    </div>
+    <pre class="out" id="fa-out"></pre>
+  </div>
+
+  <div class="op">
+    <div class="title">Gradebook write-back</div>
+    <div class="meta">POST /educator/gradebook_write — teacher-only, audited</div>
+    <div class="form">
+      <input id="gb-class" value="math6-fractions">
+      <input id="gb-student" value="s1">
+      <input id="gb-score" type="number" step="0.05" value="0.85">
+      <input id="gb-ev" class="wide" placeholder="evidence note" value="passed add_unlike practice">
+      <button onclick="gradebookWrite()">Write</button>
+    </div>
+    <pre class="out" id="gb-out"></pre>
+  </div>
+</section>
+
+<!-- ============================ AUDIT ==================================== -->
+<section class="card">
+  <h2>Audit</h2>
+  <div class="op">
+    <div class="title">Audit by correlation_id</div>
+    <div class="meta">GET /audit/{correlation_id} — teacher/admin</div>
+    <div class="form">
+      <input id="au-corr" placeholder="correlation id" class="wide">
+      <button onclick="call('GET','/audit/'+encodeURIComponent(val('au-corr')),null,'au-out')">Send</button>
+    </div>
+    <pre class="out" id="au-out"></pre>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  Run with <code>ENABLE_DEV_AUTH=1 uvicorn app.main:app --port 8000</code> · this page lives at <code>/ui/</code>
+</footer>
+
+<script>
+const tokenSel = document.getElementById('token');
+const corrInput = document.getElementById('corr');
+
+// Persist identity choice across reloads.
+const savedToken = localStorage.getItem('apt.token');
+if (savedToken) tokenSel.value = savedToken;
+tokenSel.addEventListener('change', () => localStorage.setItem('apt.token', tokenSel.value));
+
+document.getElementById('rotate-corr').onclick = () => {
+  corrInput.value = crypto.randomUUID();
+};
+
+function val(id) { return document.getElementById(id).value.trim(); }
+function setOut(id, text, ok) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.classList.toggle('ok', !!ok);
+  el.classList.toggle('err', ok === false);
+}
+function fmt(obj) {
+  try { return JSON.stringify(obj, null, 2); }
+  catch { return String(obj); }
+}
+
+async function call(method, path, body, outId) {
+  const headers = { 'Authorization': 'Bearer ' + tokenSel.value };
+  const corr = corrInput.value || crypto.randomUUID();
+  headers['X-Correlation-Id'] = corr;
+  if (!corrInput.value) corrInput.value = corr;
+  if (body !== null && body !== undefined) headers['Content-Type'] = 'application/json';
+
+  let resp, text;
+  try {
+    resp = await fetch(path, {
+      method, headers,
+      body: body !== null && body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    text = await resp.text();
+  } catch (err) {
+    setOut(outId, 'NETWORK ERROR: ' + err.message, false);
+    return null;
+  }
+  let parsed = null;
+  try { parsed = JSON.parse(text); } catch { /* keep text */ }
+  const ok = resp.ok;
+  const status = `[${resp.status} ${resp.statusText}]  corr=${corr}\n`;
+  setOut(outId, status + (parsed !== null ? fmt(parsed) : text), ok);
+  return ok ? parsed : null;
+}
+
+async function refreshHealth() {
+  try {
+    const h = await fetch('/healthz'); const r = await fetch('/readyz');
+    const hp = document.getElementById('health');
+    const rp = document.getElementById('ready');
+    hp.textContent = h.ok ? 'up' : `${h.status}`;
+    hp.className = 'status-pill ' + (h.ok ? 'ok' : 'err');
+    rp.textContent = r.ok ? 'ready' : `${r.status}`;
+    rp.className = 'status-pill ' + (r.ok ? 'ok' : 'err');
+  } catch {
+    document.getElementById('health').textContent = 'down';
+    document.getElementById('health').className = 'status-pill err';
+  }
+}
+refreshHealth();
+setInterval(refreshHealth, 10000);
+
+// ----- composed actions -----
+
+async function submitAttempt() {
+  const body = {
+    student_id: val('att-student'),
+    class_id: val('att-class'),
+    skill_id: val('att-skill'),
+    item_id: val('att-item'),
+    submitted_answer: val('att-ans'),
+  };
+  await call('POST', '/practice/attempts', body, 'att-out');
+}
+
+async function tutorExplain() {
+  const mastery = parseFloat(val('tu-mastery') || '0');
+  const body = {
+    student_id: val('tu-student'),
+    skill_id: val('tu-skill'),
+    attempt: val('tu-attempt') || null,
+    learner_state: {
+      student_id: val('tu-student'),
+      skill_mastery: { [val('tu-skill')]: mastery },
+      open_misconceptions: [],
+    },
+  };
+  await call('POST', '/tutor/explain', body, 'tu-out');
+}
+
+async function draftIntervention(publish) {
+  const path = publish
+    ? '/educator/publish_intervention'
+    : '/educator/draft_intervention';
+  const body = {
+    class_id: val('di-class'),
+    target_skill: val('di-skill'),
+    student_signals: [],
+    mastery_threshold: parseFloat(val('di-thresh') || '0.7'),
+  };
+  await call('POST', path, body, 'di-out');
+}
+
+async function feedbackDraft() {
+  const body = {
+    student_id: val('fb-student'),
+    class_id: val('fb-class'),
+    skill_id: val('fb-skill'),
+    attempt_id: parseInt(val('fb-attempt'), 10),
+  };
+  if (Number.isNaN(body.attempt_id)) {
+    setOut('fb-out', 'attempt id required (try Student → attempts list first)', false);
+    return;
+  }
+  const r = await call('POST', '/educator/feedback_draft', body, 'fb-out');
+  if (r && r.draft_id) document.getElementById('fa-id').value = r.draft_id;
+}
+
+async function gradebookWrite() {
+  const body = {
+    class_id: val('gb-class'),
+    student_id: val('gb-student'),
+    score: parseFloat(val('gb-score') || '0'),
+    evidence: val('gb-ev'),
+  };
+  await call('POST', '/educator/gradebook_write', body, 'gb-out');
+}
+
+async function listFeedbackDrafts() {
+  const sid = val('fl-student');
+  const qs = sid ? '?student_id=' + encodeURIComponent(sid) : '';
+  await call('GET', '/classes/' + val('fl-class') + '/feedback_drafts' + qs, null, 'fl-out');
+}
+
+function copyNextItemIntoAttempt() {
+  // Pull the last next_item response from #nx-out and prefill the attempt form.
+  const el = document.getElementById('nx-out');
+  const text = el.textContent;
+  const idx = text.indexOf('{');
+  if (idx < 0) return;
+  try {
+    const obj = JSON.parse(text.slice(idx));
+    if (obj.skill_id) document.getElementById('att-skill').value = obj.skill_id;
+    if (obj.item_id) document.getElementById('att-item').value = obj.item_id;
+    document.getElementById('att-ans').focus();
+  } catch {}
+}
+</script>
+</body>
+</html>
